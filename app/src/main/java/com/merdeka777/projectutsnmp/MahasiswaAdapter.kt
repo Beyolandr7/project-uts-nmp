@@ -1,5 +1,6 @@
 package com.merdeka777.projectutsnmp
 
+import android.content.Intent
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
@@ -25,6 +26,15 @@ class MahasiswaAdapter(): RecyclerView.Adapter<MahasiswaAdapter.MahasiswaViewHol
         holder.binding.txtName.setText(DataMahasiswa.mahasiswa[position].nama)
         holder.binding.txtNRP.setText(DataMahasiswa.mahasiswa[position].nrp)
         holder.binding.txtProgram.setText(DataMahasiswa.mahasiswa[position].program)
+
+        //handle item klik
+        holder.itemView.setOnClickListener {
+            val context = holder.itemView.context
+            val intent = Intent(context, DetailActivity::class.java)
+            // Kirim posisi mahasiswa yang diklik
+            intent.putExtra(DetailActivity.EXTRA_POSITION, position)
+            context.startActivity(intent)
+        }
     }
 
     override fun getItemCount(): Int {
