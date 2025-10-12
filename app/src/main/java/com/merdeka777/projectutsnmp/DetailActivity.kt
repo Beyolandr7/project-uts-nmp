@@ -43,18 +43,33 @@ class DetailActivity : AppCompatActivity() {
             binding.radioGd.isClickable = false
             setupSpinner(mhs)
 
-            binding.btnAddFriend.setOnClickListener {
-                DataMahasiswa.friend++
-                val message = "Sukses tambah ${mhs.nama} sebagai friend. " + "Friend anda sekarang adalah ${DataMahasiswa.friend}."
-                AlertDialog.Builder(this).apply {
-                    setTitle("Friend Request")
-                    setMessage(message)
-                    setPositiveButton("OK") { dialog, _ ->
-                        dialog.dismiss()
+            if (mhs.isFriend) {
+                // Semisal udah temenan lgsg matiin tombol
+                binding.btnAddFriend.isEnabled = false
+                binding.btnAddFriend.text = "ALREADY FRIEND"
+            } else {
+                // Misal belum jadi teman, tombolnya bisa diklik
+                binding.btnAddFriend.setOnClickListener {
+                    mhs.isFriend = true
+                    DataMahasiswa.friend++
+
+                    val message = "Sukses tambah ${mhs.nama} sebagai friend. " + "Friend anda sekarang adalah ${DataMahasiswa.friend}."
+                    AlertDialog.Builder(this).apply {
+                        setTitle("Friend Request")
+                        setMessage(message)
+                        setPositiveButton("OK") { dialog, _ ->
+                            dialog.dismiss()
+                            binding.btnAddFriend.isEnabled = false
+                            binding.btnAddFriend.text = "ALREADY FRIEND"
+                        }
+                        create()
+                        show()
                     }
-                    create()
-                    show()
                 }
+
+
+
+
             }
         }
     }

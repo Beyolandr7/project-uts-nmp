@@ -1,5 +1,6 @@
 package com.merdeka777.projectutsnmp
 
+import android.R
 import org.w3c.dom.Text
 
 data class Mahasiswa (
@@ -9,5 +10,7 @@ data class Mahasiswa (
     var foto: Int,
     val aboutMe: String,
     val myCourse: String,
-    val myExperience: String
+    val myExperience: String,
+    var isFriend: Boolean
+
 )
