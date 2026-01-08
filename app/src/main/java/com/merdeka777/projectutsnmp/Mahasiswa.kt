@@ -7,10 +7,11 @@ data class Mahasiswa (
     var nama: String,
     var nrp: String,
     var program: String,
-    var foto: Int,
+    var foto: String,
     val aboutMe: String,
     val myCourse: String,
     val myExperience: String,
-    var isFriend: Boolean
+    var isFriend: Boolean,
+    val email: String
 
 )

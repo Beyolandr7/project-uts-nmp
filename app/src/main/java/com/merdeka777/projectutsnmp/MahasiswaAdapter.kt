@@ -5,39 +5,64 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.merdeka777.projectutsnmp.databinding.MahasiswaCardBinding
+import com.squareup.picasso.Picasso
 
-class MahasiswaAdapter(): RecyclerView.Adapter<MahasiswaAdapter.MahasiswaViewHolder>() {
-    class MahasiswaViewHolder(val binding: MahasiswaCardBinding): RecyclerView.ViewHolder(binding.root)
+class MahasiswaAdapter(private val mahasiswaList: ArrayList<Mahasiswa>) :
+    RecyclerView.Adapter<MahasiswaAdapter.MahasiswaViewHolder>() {
+
+    class MahasiswaViewHolder(val binding: MahasiswaCardBinding) :
+        RecyclerView.ViewHolder(binding.root)
 
     override fun onCreateViewHolder(
         parent: ViewGroup,
         viewType: Int
-    ): MahasiswaAdapter.MahasiswaViewHolder {
+    ): MahasiswaViewHolder {
         val binding = MahasiswaCardBinding.inflate(
-            LayoutInflater.from(parent.context), parent, false)
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
         return MahasiswaViewHolder(binding)
     }
 
     override fun onBindViewHolder(
-        holder: MahasiswaAdapter.MahasiswaViewHolder,
+        holder: MahasiswaViewHolder,
         position: Int
     ) {
-        holder.binding.imgMahasiswa.setImageResource(DataMahasiswa.mahasiswa[position].foto)
-        holder.binding.txtName.setText(DataMahasiswa.mahasiswa[position].nama)
-        holder.binding.txtNRP.setText(DataMahasiswa.mahasiswa[position].nrp)
-        holder.binding.txtProgram.setText(DataMahasiswa.mahasiswa[position].program)
+        val mahasiswa = mahasiswaList[position]
+        val context = holder.itemView.context
 
-        //handle item klik
+        holder.binding.txtName.text = mahasiswa.nama
+        holder.binding.txtNRP.text = mahasiswa.nrp
+        holder.binding.txtProgram.text = mahasiswa.program
+
+        val resourceId = context.resources.getIdentifier(
+            mahasiswa.foto,
+            "drawable",
+            context.packageName
+        )
+
+        if (resourceId != 0) {
+            Picasso.get()
+                .load(resourceId)
+                .resize(150, 150)
+                .centerCrop()
+                .into(holder.binding.imgMahasiswa)
+        } else {
+            holder.binding.imgMahasiswa.setImageResource(android.R.drawable.ic_menu_gallery)
+        }
+
         holder.itemView.setOnClickListener {
-            val context = holder.itemView.context
             val intent = Intent(context, DetailActivity::class.java)
-            // Kirim posisi mahasiswa yang diklik
-            intent.putExtra(DetailActivity.EXTRA_POSITION, position)
+
+            // Mengirim NRP sebagai identifier unik untuk query database di DetailActivity
+            intent.putExtra("EXTRA_NRP", mahasiswa.nrp)
+
             context.startActivity(intent)
         }
     }
 
     override fun getItemCount(): Int {
-        return DataMahasiswa.mahasiswa.size
+        return mahasiswaList.size
     }
 }

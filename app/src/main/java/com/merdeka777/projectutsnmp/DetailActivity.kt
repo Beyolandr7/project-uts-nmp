@@ -1,96 +1,145 @@
 package com.merdeka777.projectutsnmp
 
 import android.os.Bundle
-import android.view.View
-import android.widget.AdapterView
+import android.util.Log
 import android.widget.ArrayAdapter
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.android.volley.Request
+import com.android.volley.toolbox.StringRequest
+import com.android.volley.toolbox.Volley
 import com.merdeka777.projectutsnmp.databinding.ActivityDetailBinding
+import com.squareup.picasso.Picasso
+import org.json.JSONObject
 
 class DetailActivity : AppCompatActivity() {
-
     private lateinit var binding: ActivityDetailBinding
-
-    companion object {
-        const val EXTRA_POSITION = "extra_position"
-    }
+    private var currentNrp: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val position = intent.getIntExtra(EXTRA_POSITION, -1)
-        if (position != -1) {
-            val mhs = DataMahasiswa.mahasiswa[position]
+        val options = arrayOf("About Me", "My Courses", "My Experiences")
+        binding.spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, options)
 
-            binding.imgMahasiswa.setImageResource(mhs.foto)
-            binding.txtName.text = mhs.nama
-            binding.txtNRP.text = mhs.nrp
+        currentNrp = intent.getStringExtra("EXTRA_NRP") ?: ""
 
-            when (mhs.program) {
-                "DSAI" -> binding.radioDsai.isChecked = true
-                "NCS" -> binding.radioNcs.isChecked = true
-                "IMES" -> binding.radioImes.isChecked = true
-                "DMT" -> binding.radioDmt.isChecked = true
-                "GD" -> binding.radioGd.isChecked = true
-            }
-            binding.radioDsai.isClickable = false
-            binding.radioNcs.isClickable = false
-            binding.radioImes.isClickable = false
-            binding.radioDmt.isClickable = false
-            binding.radioGd.isClickable = false
-            setupSpinner(mhs)
+        if (currentNrp.isNotEmpty()) {
+            fetchDetailData(currentNrp)
+        }
 
-            if (mhs.isFriend) {
-                // Semisal udah temenan lgsg matiin tombol
-                binding.btnAddFriend.isEnabled = false
-                binding.btnAddFriend.text = "ALREADY FRIEND"
-            } else {
-                // Misal belum jadi teman, tombolnya bisa diklik
-                binding.btnAddFriend.setOnClickListener {
-                    mhs.isFriend = true
-                    DataMahasiswa.friend++
-
-                    val message = "Sukses tambah ${mhs.nama} sebagai friend. " + "Friend anda sekarang adalah ${DataMahasiswa.friend}."
-                    AlertDialog.Builder(this).apply {
-                        setTitle("Friend Request")
-                        setMessage(message)
-                        setPositiveButton("OK") { dialog, _ ->
-                            dialog.dismiss()
-                            binding.btnAddFriend.isEnabled = false
-                            binding.btnAddFriend.text = "ALREADY FRIEND"
-                        }
-                        create()
-                        show()
-                    }
-                }
-
-
-
-
-            }
+        binding.btnAddFriend.setOnClickListener {
+            addFriend(currentNrp)
         }
     }
 
-    //handle spinner
-    private fun setupSpinner(mhs: Mahasiswa) {
-        val spinnerItems = listOf("About Me", "My Course", "My Experiences")
-        val spinnerAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, spinnerItems)
-        spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        binding.spinner.adapter = spinnerAdapter
+    private fun fetchDetailData(nrp: String) {
+        val q = Volley.newRequestQueue(this)
+        val url = "http://192.168.1.11/nmp_uas/get_student_id.php"
 
-        binding.spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, itemPosition: Int, id: Long) {
-                binding.txtParagraf.text = when (itemPosition) {
-                    0 -> mhs.aboutMe
-                    1 -> mhs.myCourse
-                    2 -> mhs.myExperience
-                    else -> "Informasi tidak tersedia"
+        val stringRequest = object : StringRequest(Request.Method.POST, url,
+            { response ->
+                try {
+                    val obj = JSONObject(response)
+                    if (obj.getString("result") == "success") {
+                        val s = obj.getJSONObject("data")
+
+                        // Menampilkan data ke UI
+                        binding.txtName.text = s.getString("nama")
+                        binding.txtNRP.text = s.getString("nrp")
+                        binding.txtParagraf.text = s.getString("about_me")
+
+                        // Set RadioButton berdasarkan Program
+                        when (s.getString("program")) {
+                            "DSAI" -> binding.radioDsai.isChecked = true
+                            "NCS" -> binding.radioNcs.isChecked = true
+                            "IMES" -> binding.radioImes.isChecked = true
+                            "DMT" -> binding.radioDmt.isChecked = true
+                            "GD" -> binding.radioGd.isChecked = true
+                        }
+
+                        // Load Foto
+                        val resId = resources.getIdentifier(s.getString("photo_url"), "drawable", packageName)
+                        if (resId != 0) {
+                            Picasso.get().load(resId).into(binding.imgMahasiswa)
+                        }
+
+                        // Kalo udah berteman, tombolnya dimatiin
+                        checkIfAlreadyFriend(nrp)
+                    }
+                } catch (e: Exception) {
+                    Log.e("JSON_ERROR", e.toString())
                 }
+            },
+            { error -> Log.e("VOLLEY_ERROR", error.toString()) }
+        ) {
+            override fun getParams(): MutableMap<String, String> {
+                val params = HashMap<String, String>()
+                params["nrp"] = nrp
+                return params
             }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
+        q.add(stringRequest)
+    }
+
+    private fun checkIfAlreadyFriend(nrp: String) {
+        // Logika sederhana: jika NRP ada di tabel my_friends, disable tombol
+        val q = Volley.newRequestQueue(this)
+        val url = "http://192.168.1.11/nmp_uas/get_friends.php"
+
+        val stringRequest = StringRequest(Request.Method.POST, url,
+            { response ->
+                val obj = JSONObject(response)
+                if (obj.getString("result") == "success") {
+                    val data = obj.getJSONArray("data")
+                    for (i in 0 until data.length()) {
+                        if (data.getJSONObject(i).getString("nrp") == nrp) {
+                            binding.btnAddFriend.isEnabled = false
+                            binding.btnAddFriend.text = "Already Friend"
+                        }
+                    }
+                }
+            },
+            { }
+        )
+        q.add(stringRequest)
+    }
+
+    private fun addFriend(nrp: String) {
+        val q = Volley.newRequestQueue(this)
+        // PASTIKAN IP SAMA: 192.168.1.11
+        val url = "http://192.168.1.11/nmp_uas/insert_friend.php"
+
+        val stringRequest = object : StringRequest(Request.Method.POST, url,
+            { response ->
+                Log.d("DEBUG_ADD", response) // CEK INI DI LOGCAT
+                try {
+                    val obj = JSONObject(response)
+                    if (obj.getString("result") == "success") {
+                        val total = obj.optInt("total_friends", 0)
+                        AlertDialog.Builder(this)
+                            .setTitle("Success")
+                            .setMessage("Berhasil menambah teman. Total teman: $total")
+                            .setPositiveButton("OK") { _, _ ->
+                                binding.btnAddFriend.isEnabled = false
+                                binding.btnAddFriend.text = "Already Friend"
+                            }
+                            .show()
+                    }
+                } catch (e: Exception) {
+                    Log.e("JSON_ERROR", e.toString())
+                }
+            },
+            { error -> Log.e("VOLLEY_ERROR", error.toString()) }
+        ) {
+            override fun getParams(): MutableMap<String, String> {
+                val params = HashMap<String, String>()
+                params["nrp"] = nrp
+                return params
+            }
+        }
+        q.add(stringRequest)
     }
 }
